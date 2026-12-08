@@ -64,6 +64,15 @@ import type { UpdateState } from "@/components/settings/update-settings.tsx";
 import { FilePathDropZone } from "@/components/file-path-drop-zone";
 const SIDEBAR_AUTOCLOSE = 928;
 
+/*
+ * Phone widths (owner, 2026-12-08): under 640px — the same query as
+ * Tailwind's max-sm, where the aside overlays the page instead of sitting
+ * inline — the sidebar starts closed and closes after every navigation.
+ * Neither touches the saved preference, so a wide window keeps its choice.
+ */
+const PHONE_WIDTH_QUERY = "(width < 40rem)";
+const isPhoneWidth = () => window.matchMedia(PHONE_WIDTH_QUERY).matches;
+
 // Module scope, guarded for SSR (the server has no navigator).
 const IS_ELECTRON = typeof navigator !== "undefined" && navigator.userAgent.includes("Electron");
 
@@ -151,11 +160,17 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 		void window.lh?.getZoom?.().then(setZoomVar);
 
 		const stored = localStorage.getItem(STORAGE_KEY);
-		// Default: open (first run introduces the sidebar).
-		setOpen(stored === null ? true : stored === "1");
+		// Default: open (first run introduces the sidebar), except at phone width.
+		setOpen(!isPhoneWidth() && (stored === null ? true : stored === "1"));
 		setMounted(true);
 		return () => off?.();
 	}, []);
+
+	// Phone width: the overlaying sidebar closes once the user has navigated.
+	const pathname = usePathname();
+	useEffect(() => {
+		if (isPhoneWidth()) setOpen(false);
+	}, [pathname]);
 
 	// Narrow-window auto-close/auto-restore (see SIDEBAR_AUTOCLOSE note):
 	// fires only on actual resizes — a boolean compare, no layout work.
@@ -825,7 +840,7 @@ function SessionsSidebar() {
 
 	return (
 		<aside
-			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}
+			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200 max-sm:fixed max-sm:inset-y-0 max-sm:left-0 max-sm:z-50", open ? "w-72" : "w-0")}
 			aria-hidden={!open}
 		>
 			<div className="flex h-full w-72 flex-col border-r bg-background">

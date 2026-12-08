@@ -1,0 +1,13 @@
+project:
+    id: 58a69434-c36d-4e68-b793-36f06a12a174
+session:
+    idle_timeout_seconds: 1800
+build:
+    framework: ios
+    profiles:
+        preview:
+            ios:
+                app_id: cf7b446a-ca28-40b2-8cf4-186bf17321b6
+                build_commands:
+                    - xcodebuild -project 'LearnHarness.xcodeproj' -scheme 'LearnHarness' -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build
+                output_path: build/Build/Products/Debug-iphonesimulator/*.app
