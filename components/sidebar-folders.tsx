@@ -5,6 +5,7 @@ import { ChevronRightIcon, FolderIcon, FolderOpenIcon } from "lucide-react";
 import { canMoveFolder, type OrganizationAction, type SourceFolder, type SourceOrganization } from "@/src/core";
 import { EditableSourceName, SOURCE_DRAG_TYPE, SourceDragRow } from "@/components/source-folder-tree";
 import { cn } from "@/lib/utils";
+import { useLongPress } from "@/components/long-press";
 
 /**
  * Session-sidebar folders (approved plan): the shared source organization
@@ -104,14 +105,17 @@ export function useSidebarDrop(organization: SourceOrganization | undefined, cha
 	return { dropTarget, dropProps, containerProps };
 }
 
-export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, onToggle, onContextMenu, onRename, onRenameDone, draggable, compact = false }: {
+export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, onToggle, onContextMenu, onLongPress, onRename, onRenameDone, draggable, compact = false }: {
 	folder: SourceFolder; depth: number; open: boolean; dropActive: boolean; renaming: boolean; draggable: boolean; compact?: boolean;
 	onToggle: () => void;
 	onContextMenu: (event: ReactMouseEvent<HTMLButtonElement>) => void;
+	/** Touch long press opens the same menu, anchored to this row. */
+	onLongPress?: (anchor: HTMLButtonElement) => void;
 	onRename: (name: string) => Promise<unknown>;
 	onRenameDone: () => void;
 }) {
 	const Icon = open ? FolderOpenIcon : FolderIcon;
+	const longPress = useLongPress<HTMLButtonElement>((anchor) => onLongPress?.(anchor));
 	return (
 		<SourceDragRow kind="folder" id={folder.id} name={folder.name} enabled={draggable && !renaming}
 			data-testid={`sidebar-folder-row-${folder.id}`} data-drop-active={dropActive}
@@ -126,8 +130,8 @@ export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, on
 			) : (
 				<button type="button" data-testid={`sidebar-folder-${folder.id}`} aria-expanded={open}
 					aria-label={`${open ? "Collapse" : "Expand"} folder ${folder.name}`}
-					onClick={onToggle} onContextMenu={onContextMenu}
-					className={cn("flex w-full items-center gap-1 pr-3 text-left hover:bg-accent", compact ? SIDEBAR_COMPACT_ROW : "py-1.5")}
+					onClick={onToggle} onContextMenu={onContextMenu} {...(onLongPress ? longPress : {})}
+					className={cn("flex w-full items-center gap-1 pr-3 text-left hover:bg-accent pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]", compact ? SIDEBAR_COMPACT_ROW : "py-1.5")}
 					style={{ paddingLeft: sidebarFolderBox(depth).paddingLeft }}>
 					<ChevronRightIcon aria-hidden="true" className={cn("size-3.5 shrink-0 text-muted-foreground/70", open && "rotate-90")} />
 					<Icon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />

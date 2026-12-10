@@ -33,6 +33,7 @@ import { HostContentRootContext, HostRouteLifetimeProvider } from "@/components/
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { InteractionLayersProvider, useInteractionLayers, useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { StartupMessage, type StartupMessageOffer } from "@/components/startup-message";
+import { useCoarsePointer, useLongPress } from "@/components/long-press";
 
 /**
  * Toggleable sidebar — NOT a modal drawer: no backdrop, no focus theft. It
@@ -328,6 +329,7 @@ export function SessionRow({
 	onOpen,
 	kbdSelected = false,
 	onContextMenu,
+	onLongPress,
 	depth = 0,
 	compact = false,
 }: {
@@ -342,16 +344,20 @@ export function SessionRow({
 	kbdSelected?: boolean;
 	/** Right-click opens the context menu (wave 6: Rename / Delete). */
 	onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+	/** Touch long press opens the same menu, anchored to this row. */
+	onLongPress?: (anchor: HTMLButtonElement) => void;
 }) {
+	const longPress = useLongPress<HTMLButtonElement>((anchor) => onLongPress?.(anchor));
 	return (
 		<button
 			type="button"
 			onClick={onOpen}
 			onContextMenu={onContextMenu}
+			{...(onLongPress ? longPress : {})}
 			data-testid={kbdSelected ? "session-row-kbd" : "session-row"}
 			data-session-id={chat.id}
 			className={cn(
-				"relative flex w-full items-center gap-2 pr-3 text-left hover:bg-accent",
+				"relative flex w-full items-center gap-2 pr-3 text-left hover:bg-accent pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]",
 				compact ? SIDEBAR_COMPACT_ROW : "py-2",
 				active && "bg-accent",
 				kbdSelected && !active && "bg-accent/60 ring-1 ring-inset ring-border",
@@ -469,6 +475,8 @@ function SessionsSidebar() {
 	 * filter or search hides folders without matches. */
 	const { directory, failure: folderFailure, clearFailure: clearFolderFailure, reportFailure: reportFolderFailure, change: changeFolders } = useSourceDirectory(open);
 	const organization = directory?.organization;
+	// Touchscreens: long press opens row menus, so rows aren't draggable.
+	const coarsePointer = useCoarsePointer();
 	const { openFolders, setOpen: setFolderOpen } = useOpenFolders();
 	const searching = query.trim() !== "";
 	// Search shows every folder open; collapsing one there affects only that
@@ -615,11 +623,14 @@ function SessionsSidebar() {
 	const [renamingId, setRenamingId] = useState<string | null>(null);
 	const [deleting, setDeleting] = useState<ChatListItem | null>(null);
 
-	const openContext = (e: React.MouseEvent<HTMLButtonElement>, chat: ChatListItem) => {
-		e.preventDefault(); // suppress the native menu
-		ctxAnchorRef.current = e.currentTarget;
+	const openContextAt = (anchor: HTMLElement, chat: ChatListItem) => {
+		ctxAnchorRef.current = anchor;
 		setCtxFolderId(null);
 		setCtxChatId(chat.id);
+	};
+	const openContext = (e: React.MouseEvent<HTMLButtonElement>, chat: ChatListItem) => {
+		e.preventDefault(); // suppress the native menu
+		openContextAt(e.currentTarget, chat);
 	};
 
 	// The menu contract (agent-section's): any pointerdown outside the menu
@@ -710,11 +721,14 @@ function SessionsSidebar() {
 	const [ctxFolderId, setCtxFolderId] = useState<string | null>(null);
 	const [deletingFolder, setDeletingFolder] = useState<{ id: string; name: string; copy: DeleteDialogCopy; scope: FolderDeletionScope } | null>(null);
 	const folderAnchorRef = useRef<HTMLElement | null>(null);
-	const openFolderContext = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
-		e.preventDefault();
-		folderAnchorRef.current = e.currentTarget;
+	const openFolderContextAt = (anchor: HTMLElement, id: string) => {
+		folderAnchorRef.current = anchor;
 		setCtxChatId(null);
 		setCtxFolderId(id);
+	};
+	const openFolderContext = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
+		e.preventDefault();
+		openFolderContextAt(e.currentTarget, id);
 	};
 	useEffect(() => {
 		if (ctxFolderId === null) return;
@@ -774,7 +788,7 @@ function SessionsSidebar() {
 			const c = node.session;
 			const placedIn = organization ? placementOf(organization, c.id)?.folderId ?? null : null;
 			return (
-				<SourceDragRow key={c.id} kind="source" id={c.id} name={c.title} enabled={Boolean(organization) && renamingId !== c.id}
+				<SourceDragRow key={c.id} kind="source" id={c.id} name={c.title} enabled={Boolean(organization) && !coarsePointer && renamingId !== c.id}
 					className="relative" style={{ marginLeft: sidebarRowBox(depth).marginLeft }} {...folderDrop.dropProps(placedIn)}>
 					{renamingId === c.id ? (
 						<RenameRow
@@ -796,6 +810,7 @@ function SessionsSidebar() {
 								router.push(`/chat/${c.id}`);
 							}}
 							onContextMenu={(e) => openContext(e, c)}
+							onLongPress={(anchor) => openContextAt(anchor, c)}
 						/>
 					)}
 				</SourceDragRow>
@@ -820,11 +835,12 @@ function SessionsSidebar() {
 					depth={depth}
 					open={folderOpen}
 					compact={compactSessionList}
-					draggable={Boolean(organization)}
+					draggable={Boolean(organization) && !coarsePointer}
 					dropActive={folderDrop.dropTarget === folder.id}
 					renaming={renamingFolderId === folder.id}
 					onToggle={() => toggleFolder(folder.id)}
 					onContextMenu={(e) => openFolderContext(e, folder.id)}
+					onLongPress={(anchor) => openFolderContextAt(anchor, folder.id)}
 					onRename={(name) => changeFolders({ action: "rename-folder", id: folder.id, name })}
 					onRenameDone={() => setRenamingFolderId(null)}
 				/>
