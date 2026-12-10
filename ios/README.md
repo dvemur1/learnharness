@@ -16,8 +16,14 @@ LH_ALLOWED_HOSTS=<machine>.<tailnet>.ts.net npm run dev
 In another terminal, serve the dev server over HTTPS on your tailnet:
 
 ```sh
-tailscale serve 3000
+tailscale serve --bg http://localhost:3000
 ```
+
+`--bg` keeps it running after the terminal closes (`tailscale serve reset`
+stops it). Forward to `localhost`, not a bare port: `next dev -H localhost`
+may listen only on IPv6 `[::1]` (macOS does this), while `tailscale serve 3000`
+forwards to `127.0.0.1` and answers 502. On the Mac app, the CLI is
+`/Applications/Tailscale.app/Contents/MacOS/Tailscale`.
 
 `tailscale serve` prints the address, `https://<machine>.<tailnet>.ts.net`.
 Put that host name, without `https://` or a port, in `LH_ALLOWED_HOSTS`
